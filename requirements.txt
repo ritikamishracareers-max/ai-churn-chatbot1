@@ -1,0 +1,7 @@
+streamlit
+pandas
+matplotlib
+llama-index
+openai
+sentence-transformers
+torch

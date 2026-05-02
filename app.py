@@ -1,47 +1,169 @@
 import os
-import pandas as pd
+
 import matplotlib.pyplot as plt
+import pandas as pd
 import streamlit as st
+
+from multi_agent.orchestrator import MultiAgentOrchestrator
 from rag_pipeline import build_query_engine
+
 
 st.set_page_config(
     page_title="AI Customer Churn Intelligence App",
     page_icon="AI",
-    layout="wide"
+    layout="wide",
 )
 
-st.markdown("""
+st.markdown(
+    """
 <style>
-.main-title {
-    font-size: 42px;
-    font-weight: 800;
-    color: #1f2a44;
-    margin-bottom: 0.2rem;
+:root {
+    --bg-soft: #f4f7fb;
+    --panel: #ffffff;
+    --text-main: #14213d;
+    --text-soft: #5f6b7a;
+    --border: #dfe7f1;
+    --accent: #0f766e;
+    --accent-2: #2563eb;
+    --danger: #dc2626;
+    --warning: #f59e0b;
 }
-.sub-text {
-    color: #5b6475;
-    font-size: 16px;
-    margin-bottom: 1rem;
+
+.stApp {
+    background:
+        radial-gradient(circle at top right, rgba(37, 99, 235, 0.08), transparent 22%),
+        linear-gradient(180deg, #f8fbff 0%, #f3f7fb 100%);
 }
+
 .block-container {
-    padding-top: 2rem;
+    padding-top: 1.6rem;
+    padding-bottom: 2rem;
 }
+
+.hero {
+    background: linear-gradient(135deg, #0f172a 0%, #123b66 45%, #0f766e 100%);
+    color: white;
+    padding: 28px 30px;
+    border-radius: 22px;
+    margin-bottom: 1.2rem;
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.14);
+}
+
+.hero-title {
+    font-size: 2.2rem;
+    font-weight: 800;
+    margin-bottom: 0.4rem;
+}
+
+.hero-copy {
+    font-size: 1rem;
+    color: rgba(255, 255, 255, 0.88);
+    max-width: 860px;
+}
+
+.section-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 18px 20px;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.05);
+}
+
+.mini-card {
+    background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 16px 18px;
+    min-height: 120px;
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.04);
+}
+
+.mini-label {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--text-soft);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.mini-value {
+    font-size: 1.85rem;
+    font-weight: 800;
+    color: var(--text-main);
+    margin-top: 0.4rem;
+}
+
+.mini-note {
+    font-size: 0.9rem;
+    color: var(--text-soft);
+    margin-top: 0.35rem;
+}
+
+.pill-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 0.85rem;
+}
+
+.pill {
+    padding: 7px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    font-size: 0.88rem;
+}
+
 [data-testid="stMetric"] {
     background-color: #f8fafc;
     border: 1px solid #e5e7eb;
     padding: 16px;
-    border-radius: 14px;
+    border-radius: 16px;
 }
-.stButton button {
-    border-radius: 10px;
+
+.stButton button, .stDownloadButton button {
+    border-radius: 12px;
+    border: 1px solid #d7dfeb;
+    font-weight: 600;
+}
+
+.recommendation-box {
+    background: #f8fbff;
+    border-left: 4px solid var(--accent-2);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 10px;
+}
+
+.source-box {
+    background: #fcfdfd;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 8px;
 }
 </style>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)
 
-st.markdown('<div class="main-title">AI Customer Churn Intelligence App</div>', unsafe_allow_html=True)
 st.markdown(
-    '<div class="sub-text">Explore churn patterns, ask AI questions, simulate customer risk, and discover retention opportunities.</div>',
-    unsafe_allow_html=True
+    """
+<div class="hero">
+    <div class="hero-title">AI Customer Churn Intelligence App</div>
+    <div class="hero-copy">
+        Analyze churn behavior, surface high-risk customer groups, ask grounded AI questions,
+        and turn retention data into business decisions with a cleaner decision-support experience.
+    </div>
+    <div class="pill-row">
+        <div class="pill">Analytics Dashboard</div>
+        <div class="pill">AI Churn Q&amp;A</div>
+        <div class="pill">Risk Simulation</div>
+        <div class="pill">Retention Recommendations</div>
+    </div>
+</div>
+""",
+    unsafe_allow_html=True,
 )
 
 
@@ -54,11 +176,16 @@ def load_data():
         raise FileNotFoundError(f"CSV not found: {csv_path}")
 
     df = pd.read_csv(csv_path)
-
     if df.empty:
         raise ValueError("CSV is empty. Run generate_dataset.py first.")
 
     return df
+
+
+@st.cache_data
+def run_multi_agent_analysis(data_source):
+    orchestrator = MultiAgentOrchestrator()
+    return orchestrator.run(data_source)
 
 
 @st.cache_resource
@@ -66,8 +193,13 @@ def get_engine(df):
     return build_query_engine(df)
 
 
+def get_default_data_path():
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    return os.path.join(base_dir, "data", "churn.csv")
+
+
 def find_col(df, options):
-    lower_map = {col.lower(): col for col in df.columns}
+    lower_map = {str(col).lower(): col for col in df.columns}
     for opt in options:
         if opt.lower() in lower_map:
             return lower_map[opt.lower()]
@@ -78,35 +210,42 @@ def churn_flag(series):
     return series.astype(str).str.strip().str.lower().isin(["yes", "1", "true", "churn"])
 
 
-def add_risk_info(df):
+def show_data_error(message):
+    st.error(message)
+    st.info(
+        "Expected a CSV/Excel dataset with churn-related columns such as "
+        "`Churn`, `tenure`, `MonthlyCharges`, `Contract`, or similar fields."
+    )
+    st.stop()
+
+
+def normalize_response(raw_response):
+    if isinstance(raw_response, dict):
+        return {
+            "answer": raw_response.get("answer", ""),
+            "sources": raw_response.get("sources", []),
+            "metrics": raw_response.get("metrics", {}),
+            "recommendations": raw_response.get("recommendations", []),
+        }
+
+    return {
+        "answer": str(raw_response),
+        "sources": [],
+        "metrics": {},
+        "recommendations": [],
+    }
+
+
+def add_display_risk_columns(df):
     result = df.copy()
+    if "risk_score" not in result.columns:
+        result["risk_score"] = 0.0
 
-    tenure_col = find_col(result, ["tenure", "tenure_months"])
-    charges_col = find_col(result, ["MonthlyCharges", "monthly_charges"])
-    support_col = find_col(result, ["SupportCalls", "support_calls"])
-    contract_col = find_col(result, ["Contract", "contract_type"])
+    if "risk_level" in result.columns:
+        result["Risk"] = result["risk_level"].astype(str).str.title()
+    elif "Risk" not in result.columns:
+        result["Risk"] = "Low"
 
-    score = pd.Series(0, index=result.index)
-
-    if tenure_col:
-        score += (result[tenure_col] < 12).astype(int) * 30
-    if charges_col:
-        score += (result[charges_col] > result[charges_col].median()).astype(int) * 25
-    if support_col:
-        score += (result[support_col] > 5).astype(int) * 25
-    if contract_col:
-        score += result[contract_col].astype(str).str.lower().eq("month-to-month").astype(int) * 20
-
-    result["risk_score"] = score
-
-    def to_risk_label(value):
-        if value >= 60:
-            return "High"
-        if value >= 35:
-            return "Medium"
-        return "Low"
-
-    result["Risk"] = result["risk_score"].apply(to_risk_label)
     return result
 
 
@@ -114,7 +253,7 @@ def apply_filters(df):
     filtered = df.copy()
 
     contract_col = find_col(filtered, ["Contract", "contract_type"])
-    churn_col = find_col(filtered, ["Churn", "churn"])
+    churn_col = find_col(filtered, ["Churn", "churn", "is_churn", "attrition", "target"])
     gender_col = find_col(filtered, ["gender"])
     internet_col = find_col(filtered, ["InternetService", "internet_service"])
 
@@ -146,20 +285,22 @@ def apply_filters(df):
 
     options = ["All", "Low", "Medium", "High"]
     selected = st.sidebar.selectbox("Risk Segment", options)
-    if selected != "All":
+    if selected != "All" and "Risk" in filtered.columns:
         filtered = filtered[filtered["Risk"] == selected]
 
     return filtered
 
 
-def get_recommendations(df):
+def get_recommendations(df, analysis_result):
     if len(df) == 0:
         return ["No records available for the selected filters."]
 
     items = []
+    risk_summary = analysis_result["risk_summary"]
+    top_drivers = analysis_result["top_drivers"]
 
-    churn_col = find_col(df, ["Churn", "churn"])
     contract_col = find_col(df, ["Contract", "contract_type"])
+    churn_col = find_col(df, ["Churn", "churn", "is_churn", "attrition", "target"])
     charges_col = find_col(df, ["MonthlyCharges", "monthly_charges"])
     tenure_col = find_col(df, ["tenure", "tenure_months"])
 
@@ -167,130 +308,308 @@ def get_recommendations(df):
         temp = df.copy()
         temp["_churn_flag"] = churn_flag(temp[churn_col])
         contract_summary = temp.groupby(contract_col)["_churn_flag"].mean().sort_values(ascending=False) * 100
-        top_contract = contract_summary.index[0]
-        top_rate = contract_summary.iloc[0]
-        items.append(f"Focus retention offers on `{top_contract}` customers because their churn rate is highest at `{top_rate:.2f}%`.")
+        if not contract_summary.empty:
+            top_contract = contract_summary.index[0]
+            top_rate = contract_summary.iloc[0]
+            items.append(
+                f"Focus retention offers on `{top_contract}` customers because their churn rate is highest at `{top_rate:.2f}%`."
+            )
 
     if charges_col:
         high_charge_pct = (df[charges_col] > df[charges_col].median()).mean() * 100
-        items.append(f"`{high_charge_pct:.1f}%` of customers are above the median monthly charge. Consider loyalty pricing or bundled offers.")
+        items.append(
+            f"`{high_charge_pct:.1f}%` of customers are above the median monthly charge. Consider loyalty pricing or bundled offers."
+        )
 
     if tenure_col:
         short_tenure_pct = (df[tenure_col] < 12).mean() * 100
-        items.append(f"`{short_tenure_pct:.1f}%` of customers have tenure below 12 months. Strengthen onboarding and first-year engagement.")
+        items.append(
+            f"`{short_tenure_pct:.1f}%` of customers have tenure below 12 months. Strengthen onboarding and first-year engagement."
+        )
 
-    if "Risk" in df.columns:
-        high_risk_pct = (df["Risk"] == "High").mean() * 100
-        items.append(f"`{high_risk_pct:.1f}%` of customers are high risk. Launch targeted save campaigns for this segment.")
+    high_risk_share = risk_summary.get("high_risk_share")
+    if high_risk_share is not None:
+        items.append(
+            f"`{high_risk_share:.1f}%` of customers are currently tagged as high risk. Launch targeted save campaigns for this segment."
+        )
+
+    if top_drivers:
+        top_driver = top_drivers[0]
+        items.append(
+            f"Top churn driver detected is `{top_driver['feature']}` because {top_driver['reason']}."
+        )
 
     return items
 
 
-raw_df = load_data()
-raw_df = add_risk_info(raw_df)
-filtered_df = apply_filters(raw_df)
+def format_number(value, digits=1):
+    if value is None or pd.isna(value):
+        return "0"
+    return f"{value:.{digits}f}"
 
-churn_col = find_col(filtered_df, ["Churn", "churn"])
+
+def render_summary_cards(total_customers, churn_rate, avg_tenure, avg_charges, high_risk_share):
+    c1, c2, c3, c4 = st.columns(4)
+    with c1:
+        st.markdown(
+            f"""
+            <div class="mini-card">
+                <div class="mini-label">Customers</div>
+                <div class="mini-value">{total_customers}</div>
+                <div class="mini-note">Filtered population in current view</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    with c2:
+        st.markdown(
+            f"""
+            <div class="mini-card">
+                <div class="mini-label">Churn Rate</div>
+                <div class="mini-value">{format_number(churn_rate, 2)}%</div>
+                <div class="mini-note">Observed churn in current segment</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    with c3:
+        st.markdown(
+            f"""
+            <div class="mini-card">
+                <div class="mini-label">Avg Tenure</div>
+                <div class="mini-value">{format_number(avg_tenure, 1)}</div>
+                <div class="mini-note">Average customer lifetime in months</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+    with c4:
+        st.markdown(
+            f"""
+            <div class="mini-card">
+                <div class="mini-label">High-Risk Share</div>
+                <div class="mini-value">{format_number(high_risk_share, 1)}%</div>
+                <div class="mini-note">Customers needing immediate attention</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+
+def render_business_summary(analysis_result):
+    summary = analysis_result.get("business_summary", {})
+    headline = summary.get("headline")
+    driver_summary = summary.get("driver_summary")
+
+    if not headline and not driver_summary:
+        return
+
+    st.markdown('<div class="section-card">', unsafe_allow_html=True)
+    st.subheader("Business Summary")
+    if headline:
+        st.markdown(f"**Executive Snapshot:** {headline}")
+    if driver_summary:
+        st.write(driver_summary)
+    st.markdown("</div>", unsafe_allow_html=True)
+
+
+def render_recommended_actions(actions):
+    if not actions:
+        st.info("No additional recommended actions are available.")
+        return
+
+    for item in actions:
+        st.markdown(f'<div class="recommendation-box">{item}</div>', unsafe_allow_html=True)
+
+
+def plot_bar_chart(labels, values, colors, title, xlabel, ylabel):
+    fig, ax = plt.subplots(figsize=(6, 4))
+    ax.bar(labels, values, color=colors)
+    ax.set_title(title)
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel(ylabel)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.grid(axis="y", linestyle="--", alpha=0.2)
+    plt.xticks(rotation=15)
+    st.pyplot(fig)
+
+
+def render_ai_response(response):
+    st.write(response["answer"])
+
+    if response.get("recommendations"):
+        st.markdown("**Recommended Actions**")
+        for item in response["recommendations"]:
+            st.markdown(f'<div class="recommendation-box">{item}</div>', unsafe_allow_html=True)
+
+    if response.get("sources"):
+        with st.expander("Source snippets"):
+            for src in response["sources"]:
+                st.markdown(f'<div class="source-box">{src}</div>', unsafe_allow_html=True)
+
+
+uploaded_file = st.sidebar.file_uploader(
+    "Upload company dataset",
+    type=["csv", "xlsx", "xls"],
+    help="Upload a CSV or Excel file to run churn analysis on your own company data.",
+)
+
+try:
+    if uploaded_file is not None:
+        if uploaded_file.name.lower().endswith(".csv"):
+            raw_df = pd.read_csv(uploaded_file)
+        else:
+            raw_df = pd.read_excel(uploaded_file)
+        analysis_result = run_multi_agent_analysis(uploaded_file)
+        data_source_label = uploaded_file.name
+    else:
+        raw_df = load_data()
+        analysis_result = run_multi_agent_analysis(get_default_data_path())
+        data_source_label = "data/churn.csv"
+except FileNotFoundError as exc:
+    show_data_error(str(exc))
+except ValueError as exc:
+    show_data_error(f"Dataset validation failed: {exc}")
+except Exception as exc:
+    show_data_error(f"Could not process the dataset: {exc}")
+
+analyzed_df = add_display_risk_columns(analysis_result["scored_dataset"])
+filtered_df = apply_filters(analyzed_df)
+
+churn_col = find_col(filtered_df, ["Churn", "churn", "is_churn", "attrition", "target"])
 tenure_col = find_col(filtered_df, ["tenure", "tenure_months"])
 charges_col = find_col(filtered_df, ["MonthlyCharges", "monthly_charges"])
 contract_col = find_col(filtered_df, ["Contract", "contract_type"])
-customer_col = find_col(filtered_df, ["customerID", "customer_id"])
+customer_col = find_col(filtered_df, ["customerID", "customer_id", "customerid"])
 
-tab1, tab2, tab3, tab4 = st.tabs(["Overview", "AI Chat", "Risk Simulator", "Recommendations"])
+total_customers = len(filtered_df)
+avg_tenure = filtered_df[tenure_col].mean() if tenure_col and total_customers else 0
+avg_charges = filtered_df[charges_col].mean() if charges_col and total_customers else 0
+churn_rate = churn_flag(filtered_df[churn_col]).mean() * 100 if churn_col and total_customers else 0
+high_risk_share = (
+    (filtered_df["Risk"].astype(str).str.lower() == "high").mean() * 100 if total_customers and "Risk" in filtered_df.columns else 0
+)
+revenue_at_risk = (
+    filtered_df.loc[filtered_df["Risk"] == "High", charges_col].sum() if charges_col and "Risk" in filtered_df.columns else 0
+)
+
+tab1, tab2, tab3, tab4 = st.tabs(["Executive Overview", "AI Analyst", "Risk Studio", "Retention Ops"])
 
 with tab1:
-    st.subheader("Overview Dashboard")
+    st.subheader("Executive Overview")
+    render_summary_cards(total_customers, churn_rate, avg_tenure, avg_charges, high_risk_share)
+    render_business_summary(analysis_result)
 
-    total_customers = len(filtered_df)
-    avg_tenure = filtered_df[tenure_col].mean() if tenure_col and total_customers else 0
-    avg_charges = filtered_df[charges_col].mean() if charges_col and total_customers else 0
-    churn_rate = churn_flag(filtered_df[churn_col]).mean() * 100 if churn_col and total_customers else 0
+    extra_a, extra_b = st.columns(2)
+    with extra_a:
+        st.metric("Avg Monthly Charges", f"{avg_charges:.2f}")
+    with extra_b:
+        st.metric("Revenue At Risk", f"{revenue_at_risk:.2f}")
 
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Customers", total_customers)
-    c2.metric("Churn Rate", f"{churn_rate:.2f}%")
-    c3.metric("Avg Tenure", f"{avg_tenure:.1f}")
-    c4.metric("Avg Charges", f"{avg_charges:.2f}")
+    profile = analysis_result["dataset_profile"]
+    quality_a, quality_b, quality_c = st.columns(3)
+    quality_a.metric("Data Quality Score", f"{profile.get('data_quality_score', 0)} / 100")
+    quality_b.metric("Missing Cells", profile.get("missing_cells", 0))
+    quality_c.metric("Duplicate Rows", profile.get("duplicate_rows", 0))
 
     left, right = st.columns(2)
-
     with left:
+        st.markdown('<div class="section-card">', unsafe_allow_html=True)
         st.subheader("Churn Distribution")
         if churn_col and total_customers:
             churn_counts = filtered_df[churn_col].astype(str).value_counts()
-            fig, ax = plt.subplots(figsize=(6, 4))
-            ax.bar(churn_counts.index, churn_counts.values, color=["#2E86AB", "#F18F01"])
-            ax.set_title("Churn Count")
-            ax.set_xlabel("Churn")
-            ax.set_ylabel("Customers")
-            st.pyplot(fig)
+            plot_bar_chart(
+                churn_counts.index,
+                churn_counts.values,
+                ["#2563eb", "#f97316"],
+                "Churn Count",
+                "Churn",
+                "Customers",
+            )
         else:
             st.info("No churn data available for current filters.")
+        st.markdown("</div>", unsafe_allow_html=True)
 
     with right:
+        st.markdown('<div class="section-card">', unsafe_allow_html=True)
         st.subheader("Risk Segmentation")
         if total_customers:
             risk_counts = filtered_df["Risk"].value_counts().reindex(["Low", "Medium", "High"], fill_value=0)
-            fig2, ax2 = plt.subplots(figsize=(6, 4))
-            ax2.bar(risk_counts.index, risk_counts.values, color=["#43aa8b", "#f9c74f", "#f94144"])
-            ax2.set_title("Risk Segment Count")
-            ax2.set_xlabel("Risk")
-            ax2.set_ylabel("Customers")
-            st.pyplot(fig2)
+            plot_bar_chart(
+                risk_counts.index,
+                risk_counts.values,
+                ["#22c55e", "#f59e0b", "#ef4444"],
+                "Risk Segment Count",
+                "Risk",
+                "Customers",
+            )
         else:
             st.info("No risk data available for current filters.")
+        st.markdown("</div>", unsafe_allow_html=True)
 
     lower_left, lower_right = st.columns(2)
-
     with lower_left:
-        st.subheader("Churn by Contract")
+        st.markdown('<div class="section-card">', unsafe_allow_html=True)
+        st.subheader("Contract Exposure")
         if contract_col and churn_col and total_customers:
             temp = filtered_df.copy()
             temp["_churn_flag"] = churn_flag(temp[churn_col])
             contract_summary = temp.groupby(contract_col)["_churn_flag"].mean().sort_values(ascending=False) * 100
-
-            fig3, ax3 = plt.subplots(figsize=(6, 4))
-            ax3.bar(contract_summary.index.astype(str), contract_summary.values, color="#4CAF50")
-            ax3.set_title("Contract-wise Churn Rate")
-            ax3.set_xlabel("Contract")
-            ax3.set_ylabel("Churn %")
-            plt.xticks(rotation=15)
-            st.pyplot(fig3)
+            plot_bar_chart(
+                contract_summary.index.astype(str),
+                contract_summary.values,
+                "#0f766e",
+                "Contract-wise Churn Rate",
+                "Contract",
+                "Churn %",
+            )
         else:
             st.info("Contract-wise churn chart not available.")
+        st.markdown("</div>", unsafe_allow_html=True)
 
     with lower_right:
-        st.subheader("High Risk Customers")
+        st.markdown('<div class="section-card">', unsafe_allow_html=True)
+        st.subheader("High-Risk Customer Watchlist")
         preview_cols = [col for col in [customer_col, contract_col, churn_col] if col]
         preview_cols += ["Risk", "risk_score"]
         preview_cols = [col for col in preview_cols if col in filtered_df.columns]
 
         if total_customers:
             high_risk_df = filtered_df[filtered_df["Risk"] == "High"][preview_cols].head(10)
-            st.dataframe(high_risk_df, use_container_width=True)
+            st.dataframe(high_risk_df, use_container_width=True, hide_index=True)
         else:
             st.info("No records available.")
+        st.markdown("</div>", unsafe_allow_html=True)
+
+    st.markdown('<div class="section-card">', unsafe_allow_html=True)
+    st.subheader("AI-Derived Insights")
+    if analysis_result["insights"]:
+        for insight in analysis_result["insights"]:
+            st.write(f"- {insight}")
+    else:
+        st.info("No insights were returned from the orchestrator.")
+    st.markdown("</div>", unsafe_allow_html=True)
 
 with tab2:
-    st.subheader("Ask AI About Churn")
+    st.subheader("AI Analyst")
+    st.caption("Ask grounded questions about churn patterns, risky cohorts, pricing, tenure, and contracts.")
 
     try:
         engine = get_engine(raw_df)
-        st.success("AI engine loaded successfully")  
-    except Exception as e:
+        st.success("AI engine loaded successfully")
+    except Exception as exc:
         engine = None
-        st.error(f"Could not load AI engine: {e}")
+        st.error(f"Could not load AI engine: {exc}")
 
-    st.write("Sample questions:")
-
-    q1, q2, q3, q4 = st.columns(4)
-    if q1.button("What is churn rate?"):
+    sample_col_1, sample_col_2, sample_col_3, sample_col_4 = st.columns(4)
+    if sample_col_1.button("Overall churn rate"):
         st.session_state["sample_prompt"] = "What is the churn rate?"
-    if q2.button("Likely churn customers"):
+    if sample_col_2.button("High-risk customers"):
         st.session_state["sample_prompt"] = "Which customers are likely to churn?"
-    if q3.button("Main churn reasons"):
+    if sample_col_3.button("Top churn drivers"):
         st.session_state["sample_prompt"] = "What are the main reasons for churn?"
-    if q4.button("Contract impact"):
+    if sample_col_4.button("Contract impact"):
         st.session_state["sample_prompt"] = "How does contract type affect churn?"
 
     if "messages" not in st.session_state:
@@ -301,65 +620,57 @@ with tab2:
 
     for msg in st.session_state.messages:
         with st.chat_message(msg["role"]):
-            st.write(msg["content"])
-            if msg.get("sources"):
-                with st.expander("Source snippets"):
-                    for src in msg["sources"]:
-                        st.write(f"- {src}")
+            render_ai_response(msg)
 
-    prompt = st.chat_input("Ask: Which customers are likely to churn?")
+    prompt = st.chat_input("Ask a question about churn behavior, high-risk cohorts, pricing, or tenure.")
     if not prompt and st.session_state.get("sample_prompt"):
         prompt = st.session_state.pop("sample_prompt")
 
     if prompt:
-        st.session_state.messages.append({"role": "user", "content": prompt})
+        user_message = {"role": "user", "answer": prompt, "sources": [], "recommendations": [], "metrics": {}}
+        st.session_state.messages.append(user_message)
 
         with st.chat_message("user"):
-            st.write(prompt)
+            render_ai_response(user_message)
 
         with st.chat_message("assistant"):
             with st.spinner("Analyzing churn data..."):
                 if engine is not None:
                     try:
-                        raw_response = engine.query(prompt)
-
-                        if isinstance(raw_response, dict):
-                            answer = raw_response.get("answer", "")
-                            sources = raw_response.get("sources", [])
-                        else:
-                            answer = str(raw_response)
-                            sources = []
-                    except Exception as e:
-                        answer = f"Query failed: {e}"
-                        sources = []
+                        response = normalize_response(engine.query(prompt))
+                    except Exception as exc:
+                        response = {
+                            "answer": f"Query failed: {exc}",
+                            "sources": [],
+                            "metrics": {},
+                            "recommendations": [],
+                        }
                 else:
-                    answer = "AI engine not available. Check rag_pipeline.py."
-                    sources = []
+                    response = {
+                        "answer": "AI engine not available. Check rag_pipeline.py.",
+                        "sources": [],
+                        "metrics": {},
+                        "recommendations": [],
+                    }
 
-            st.write(answer)
+            render_ai_response(response)
 
-            if sources:
-                with st.expander("Source snippets"):
-                    for src in sources:
-                        st.write(f"- {src}")
-
-        st.session_state.messages.append({
-            "role": "assistant",
-            "content": answer,
-            "sources": sources
-        })
+        st.session_state.messages.append({"role": "assistant", **response})
 
     if st.button("Clear Chat"):
         st.session_state.messages = []
         st.rerun()
 
 with tab3:
-    st.subheader("What-if Risk Simulator")
+    st.subheader("Risk Studio")
+    st.caption("Simulate customer scenarios and estimate a risk segment for retention planning.")
 
-    tenure_input = st.slider("Tenure (months)", 1, 72, 12)
-    charges_input = st.slider("Monthly Charges", 20.0, 150.0, 80.0)
-    support_input = st.slider("Support Calls", 0, 10, 3)
-    contract_input = st.selectbox("Contract Type", ["Month-to-month", "One year", "Two year"])
+    controls, result = st.columns([1.2, 1])
+    with controls:
+        tenure_input = st.slider("Tenure (months)", 1, 72, 12)
+        charges_input = st.slider("Monthly Charges", 20.0, 150.0, 80.0)
+        support_input = st.slider("Support Calls", 0, 10, 3)
+        contract_input = st.selectbox("Contract Type", ["Month-to-month", "One year", "Two year"])
 
     risk_score = 0
     if tenure_input < 12:
@@ -381,36 +692,70 @@ with tab3:
         risk_label = "Low Risk"
         recommendation = "Customer looks stable. Maintain healthy engagement."
 
-    c1, c2 = st.columns(2)
-    c1.metric("Risk Score", f"{risk_score}/100")
-    c2.metric("Risk Segment", risk_label)
-
-    st.write(f"Recommended Action: {recommendation}")
+    with result:
+        st.markdown('<div class="section-card">', unsafe_allow_html=True)
+        st.metric("Risk Score", f"{risk_score}/100")
+        st.metric("Risk Segment", risk_label)
+        st.markdown("**Recommended Action**")
+        st.write(recommendation)
+        st.markdown("</div>", unsafe_allow_html=True)
 
 with tab4:
-    st.subheader("Retention Recommendations")
+    st.subheader("Retention Ops")
+    st.caption("Turn churn insights into actions, customer lists, and operational decisions.")
 
-    for item in get_recommendations(filtered_df):
-        st.write(f"- {item}")
+    left, right = st.columns([1.15, 1])
+    with left:
+        st.markdown('<div class="section-card">', unsafe_allow_html=True)
+        st.subheader("Retention Recommendations")
+        for item in get_recommendations(filtered_df, analysis_result):
+            st.markdown(f'<div class="recommendation-box">{item}</div>', unsafe_allow_html=True)
+        st.markdown("</div>", unsafe_allow_html=True)
 
-    st.subheader("Download High Risk Customers")
+    with right:
+        st.markdown('<div class="section-card">', unsafe_allow_html=True)
+        st.subheader("Top Churn Drivers")
+        if analysis_result["top_drivers"]:
+            drivers_df = pd.DataFrame(analysis_result["top_drivers"])
+            st.dataframe(drivers_df, use_container_width=True, hide_index=True)
+            driver_summary = analysis_result.get("driver_summary")
+            if driver_summary:
+                st.markdown("**Driver Summary**")
+                st.write(driver_summary)
+        else:
+            st.info("No strong churn drivers could be inferred from the current dataset.")
+        st.markdown("</div>", unsafe_allow_html=True)
+
+    st.markdown('<div class="section-card">', unsafe_allow_html=True)
+    st.subheader("Recommended Actions")
+    render_recommended_actions(analysis_result.get("recommended_actions", []))
+    st.markdown("</div>", unsafe_allow_html=True)
+
+    st.markdown('<div class="section-card">', unsafe_allow_html=True)
+    st.subheader("High-Risk Export")
     high_risk_df = filtered_df[filtered_df["Risk"] == "High"]
     csv_bytes = high_risk_df.to_csv(index=False).encode("utf-8")
     st.download_button(
         label="Download High Risk Customers CSV",
         data=csv_bytes,
         file_name="high_risk_customers.csv",
-        mime="text/csv"
+        mime="text/csv",
     )
+    st.markdown("</div>", unsafe_allow_html=True)
 
+    st.markdown('<div class="section-card">', unsafe_allow_html=True)
     st.subheader("Filtered Dataset Preview")
-    st.dataframe(filtered_df.head(50), use_container_width=True)
+    st.dataframe(filtered_df.head(50), use_container_width=True, hide_index=True)
+    st.markdown("</div>", unsafe_allow_html=True)
 
 with st.sidebar:
-    st.markdown("### Project Info")
-    st.write("This app combines analytics, AI Q&A, and churn risk simulation.")
-    st.write("Use the filters to explore customer segments and ask targeted questions.")
+    st.markdown("### Workspace")
+    st.write("This app combines analytics, AI Q&A, multi-agent analysis, and risk simulation.")
+    st.write("Use filters to explore segments and ask the AI analyst focused business questions.")
+    st.write(f"Current dataset: `{data_source_label}`")
+    st.write(f"Rows: {profile['row_count']} | Columns: {profile['column_count']}")
+    st.write(f"Data quality score: `{profile.get('data_quality_score', 0)}`")
     if os.getenv("OPENAI_API_KEY"):
         st.success("OpenAI API detected")
     else:
-        st.info("OpenAI API not detected. Local/simple AI mode is active.")
+        st.info("OpenAI API not detected. Local analytics mode is active.")

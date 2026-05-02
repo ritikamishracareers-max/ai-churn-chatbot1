@@ -1,7 +1,6 @@
 streamlit
 pandas
 matplotlib
+openpyxl
 llama-index
 openai
-sentence-transformers
-torch
